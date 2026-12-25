@@ -24,6 +24,13 @@ public sealed class LibraryTests : IDisposable
     public void SimplifiesNames(string input, string expected) => Assert.Equal(expected, Names.Clean(input, simple: true));
 
     [Fact]
+    public void ReadsWavTags()
+    {
+        var t = Tags.Read(Path.Combine(AppContext.BaseDirectory, "samples", "tone.wav"));
+        Assert.Equal(("Plain Sailing", "Wavelength", "Carrier"), (t.Title, t.Artist, t.Album));
+    }
+
+    [Fact]
     public void NaturalOrderPutsTwoBeforeTen() =>
         Assert.Equal(["a1", "a2", "a10"], new[] { "a10", "a2", "a1" }.Order(Names.Natural));
 

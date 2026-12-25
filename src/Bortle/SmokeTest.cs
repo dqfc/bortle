@@ -60,6 +60,27 @@ static class SmokeTest
                 if (PlayerJobs.Sync(app, d, app.Library.Tracks, true, new Progress<SyncProgress>(), default).Copied != 0) throw new Exception("The second sync copied songs again.");
             });
             using var form = new MainForm(app);
+            if (NAudio.Wave.WaveInterop.waveOutGetNumDevs() == 0) report.WriteLine("skip  playback (this computer has no sound device)");
+            else Check("playback", () =>
+            {
+                string? problem = null;
+                var ended = false;
+                using var audio = new AudioPlayer { Volume = 0.2f };
+                audio.Failed += m => problem = m;
+                audio.Ended += () => ended = true;
+                audio.Play(app.Library.Tracks[0].Path);
+                Pump(1200);
+                if (problem != null) throw new Exception(problem);
+                if (!audio.IsPlaying || audio.Position.TotalSeconds < 0.5) throw new Exception($"Not playing; at {audio.Position}.");
+                audio.Pause();
+                var at = audio.Position;
+                Pump(300);
+                if (audio.IsPlaying || audio.Position != at) throw new Exception("Did not pause.");
+                audio.Position = TimeSpan.FromSeconds(2.4);
+                audio.Resume();
+                Pump(1800);
+                if (!ended) throw new Exception("The end of the song was not noticed.");
+            });
             Check("window", () => { form.Show(); Pump(2500); });
             foreach (var (name, show) in form.PagesForTest().ToList())
                 Check("page " + name, () => { show(); Pump(900); Capture(form, Path.Combine(output, name + ".png")); });

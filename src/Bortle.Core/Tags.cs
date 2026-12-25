@@ -16,6 +16,10 @@ public static partial class Tags
             t.Artist = f.Tag.JoinedPerformers?.Trim() ?? "";
             t.AlbumArtist = f.Tag.JoinedAlbumArtists?.Trim() ?? "";
             t.Album = f.Tag.Album?.Trim() ?? "";
+            if (t.Album.Length == 0 && f.GetTag(TagLib.TagTypes.RiffInfo) is TagLib.Riff.InfoTag info)
+                t.Album = info.GetValuesAsStrings("IPRD").FirstOrDefault()?.Trim() ?? ""; // where most programs put a WAV's album
+            // WAV files have a single artist field, which TagLib reports as the album artist.
+            if (t.Artist.Length == 0) (t.Artist, t.AlbumArtist) = (t.AlbumArtist, "");
             t.Genre = f.Tag.JoinedGenres?.Trim() ?? "";
             t.Year = (int)Math.Min(f.Tag.Year, 9999);
             t.TrackNumber = (int)Math.Min(f.Tag.Track, 9999);
