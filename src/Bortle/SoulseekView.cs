@@ -23,8 +23,8 @@ sealed class SoulseekView : UserControl
     int sortColumn = -1;
     bool descending, splitSet;
 
-    /// <summary>The user wants to sign in.</summary>
-    public event Action? SignInWanted;
+    /// <summary>Signs in, asking for account details if needed.</summary>
+    public required Func<Task> SignIn { get; init; }
 
     public SoulseekView(AppState app)
     {
@@ -105,7 +105,10 @@ sealed class SoulseekView : UserControl
         if (text.Length == 0) return;
         if (!app.Soulseek.IsConnected)
         {
-            SignInWanted?.Invoke();
+            status.Text = "Connecting to Soulseek…";
+            await SignIn();
+            if (IsDisposed) return;
+            status.Text = "";
             if (!app.Soulseek.IsConnected) return;
         }
         searching?.Cancel();

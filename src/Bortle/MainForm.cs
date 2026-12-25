@@ -56,9 +56,8 @@ sealed class MainForm : Form, ISongActions
 
         songs = new SongList(this);
         albums = new AlbumView(this);
-        soulseek = new SoulseekView(app);
+        soulseek = new SoulseekView(app) { SignIn = SignIn };
         downloads = new DownloadsView(app);
-        soulseek.SignInWanted += () => SignIn();
 
         browse = [new ListBox(), new ListBox(), new ListBox()];
         browser.Height = S(150);
@@ -144,7 +143,7 @@ sealed class MainForm : Form, ISongActions
         repeatButton.Click += (_, _) => { app.Settings.Repeat = (RepeatMode)(((int)app.Settings.Repeat + 1) % 3); UpdateRepeat(); };
         UpdateRepeat();
         jobCancel.Click += (_, _) => { job?.Cancel(); jobCancel.Enabled = false; };
-        network.Click += (_, _) => { if (app.Soulseek.IsConnected) Select(searchNode); else SignIn(); };
+        network.Click += (_, _) => { if (app.Soulseek.IsConnected) Select(searchNode); else _ = SignIn(); };
         s.Items.AddRange([shuffleButton, repeatButton, summary, jobText, jobBar, jobCancel, network]);
         return s;
     }
@@ -184,7 +183,7 @@ sealed class MainForm : Form, ISongActions
                 Item("Get &Info…", () => ShowInfo(songs.Selected), Keys.Control | Keys.I),
                 Item("&Find in Library", () => searchBox.Focus(), Keys.Control | Keys.F),
                 new ToolStripSeparator(),
-                Item("&Preferences…", () => ShowPreferences(false), Keys.Control | Keys.Oemcomma)),
+                Item("&Preferences…", () => _ = ShowPreferences(false), Keys.Control | Keys.Oemcomma)),
             Menu("&View",
                 Item("&Music", () => Select(musicNode), Keys.Control | Keys.D1),
                 Item("&Albums", () => Select(albumsNode), Keys.Control | Keys.D2),
@@ -203,9 +202,9 @@ sealed class MainForm : Form, ISongActions
                 Item("&Search", () => { Select(searchNode); soulseek.FocusSearch(); }, Keys.Control | Keys.K),
                 Item("&Downloads", () => Select(downloadsNode)),
                 new ToolStripSeparator(),
-                Item("&Connect", () => SignIn()),
+                Item("&Connect", () => _ = SignIn()),
                 Item("D&isconnect", app.Soulseek.Disconnect),
-                Item("&Account Settings…", () => ShowPreferences(true))),
+                Item("&Account Settings…", () => _ = ShowPreferences(true))),
             Menu("&Help", Item("&About Bortle", About)),
         ]);
         MainMenuStrip = menu;
@@ -759,11 +758,8 @@ sealed class MainForm : Form, ISongActions
         if (downloadsNode.Text != text) downloadsNode.Text = text;
     }
 
-    void SignIn()
-    {
-        if (app.Settings.SoulseekUser.Length == 0 || app.Password.Length == 0) ShowPreferences(true);
-        else _ = Connect(quiet: false);
-    }
+    Task SignIn() => app.Settings.SoulseekUser.Length == 0 || app.Password.Length == 0
+        ? ShowPreferences(true) : Connect(quiet: false);
 
     async Task Connect(bool quiet)
     {
@@ -776,12 +772,13 @@ sealed class MainForm : Form, ISongActions
         }
     }
 
-    void ShowPreferences(bool soulseekPage)
+    Task ShowPreferences(bool soulseekPage)
     {
         using var d = new PreferencesDialog(app, soulseekPage);
-        if (d.ShowDialog(this) != DialogResult.OK) return;
+        if (d.ShowDialog(this) != DialogResult.OK) return Task.CompletedTask;
         if (app.Settings.SoulseekUser.Length == 0) app.Soulseek.Disconnect();
-        else if (d.AccountChanged || soulseekPage && !app.Soulseek.IsConnected) _ = Connect(quiet: false);
+        else if (d.AccountChanged || soulseekPage && !app.Soulseek.IsConnected) return Connect(quiet: false);
+        return Task.CompletedTask;
     }
 
     void About()

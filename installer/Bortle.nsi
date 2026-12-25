@@ -76,9 +76,11 @@ FunctionEnd
 Section "Bortle" SecMain
   SectionIn RO
   !insertmacro WaitUntilClosed
-  ; Files live in their own subfolder, so an upgrade or uninstall can clear them out
-  ; without touching anything else that may be in the chosen folder.
-  RMDir /r "$INSTDIR\app"
+  ; Files live in their own subfolder, so an upgrade or uninstall can clear them out without
+  ; touching anything else in the chosen folder. Only a folder that holds Bortle is cleared.
+  ${If} ${FileExists} "$INSTDIR\app\Bortle.exe"
+    RMDir /r "$INSTDIR\app"
+  ${EndIf}
   SetOutPath "$INSTDIR\app"
   File /r "${SOURCE}\*.*"
   SetOutPath "$INSTDIR"
@@ -113,7 +115,9 @@ SectionEnd
 ; The library, settings and music are the user's, so they are left in place.
 Section "Uninstall"
   !insertmacro WaitUntilClosed
-  RMDir /r "$INSTDIR\app"
+  ${If} ${FileExists} "$INSTDIR\app\Bortle.exe"
+    RMDir /r "$INSTDIR\app"
+  ${EndIf}
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
