@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <Version>1.0.0</Version>
+    <Product>Bortle</Product>
+    <Company>Bortle</Company>
+    <Copyright>Licensed under the GNU General Public License v3</Copyright>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+</Project>

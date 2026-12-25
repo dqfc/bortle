@@ -1,0 +1,111 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/Bortle.Tests
+
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Choose the version
+        run: |
+          # Tags such as v1.2.3 set the version; other builds use the one in Directory.Build.props.
+          if ($env:GITHUB_REF -match '^refs/tags/v(\d+\.\d+\.\d+)$') { $v = $Matches[1] }
+          else { $v = ([xml](Get-Content Directory.Build.props)).SelectSingleNode('//Version').InnerText }
+          "VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Publish
+        run: dotnet publish src/Bortle -c Release -r win-x64 --self-contained -p:Version=$env:VERSION -o publish
+
+      - name: Build the installer
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & $nsis "-DVERSION=$env:VERSION" "-DSOURCE=$PWD\publish" "-DOUTFILE=$PWD\BortleSetup-$env:VERSION.exe" installer\Bortle.nsi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Install, check and uninstall
+        run: |
+          function Run($file, $arguments, $seconds) {
+            $p = Start-Process $file -ArgumentList $arguments -PassThru
+            if (-not $p.WaitForExit($seconds * 1000)) { $p.Kill(); throw "$file did not finish in time." }
+            $p.ExitCode
+          }
+          $code = Run "$PWD\BortleSetup-$env:VERSION.exe" '/S' 180
+          if ($code) { throw "The installer failed with code $code." }
+          $dir = "$env:LOCALAPPDATA\Programs\Bortle"
+
+          New-Item -ItemType Directory smoke | Out-Null
+          $code = Run "$dir\app\Bortle.exe" @('--smoke-test', "$PWD\smoke", '--samples', "$PWD\tests\samples") 240
+          if (Test-Path smoke\report.txt) { Get-Content smoke\report.txt }
+          if (Test-Path smoke\data\bortle.log) { Get-Content smoke\data\bortle.log }
+          if ($code) { throw "The self-check failed with code $code." }
+
+          # "_?=" makes the uninstaller run in place so that it can be waited for.
+          $code = Run "$dir\Uninstall.exe" @('/S', "_?=$dir") 120
+          if ($code) { throw "The uninstaller failed with code $code." }
+          if (Test-Path "$dir\app") { throw 'The uninstaller left the program behind.' }
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: self-check
+          path: |
+            smoke/*.png
+            smoke/report.txt
+
+      - name: Keep the installer
+        uses: actions/upload-artifact@v5
+        with:
+          name: BortleSetup
+          path: BortleSetup-*.exe
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, installer]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: BortleSetup
+      - run: gh release create "$GITHUB_REF_NAME" BortleSetup-*.exe --repo "$GITHUB_REPOSITORY" --title "Bortle ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
