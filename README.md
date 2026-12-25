@@ -35,7 +35,7 @@ dotnet publish src/Bortle -c Release -r win-x64 --self-contained -o publish
 makensis installer/Bortle.nsi
 ```
 
-GitHub Actions does the same on every push. Pushing a tag such as `v1.0.0` publishes a release with the installer attached.
+GitHub Actions does the same on every push. On the default branch it also publishes a release with the installer attached, and each commit raises the version by one: 1.0.0, 1.0.1, 1.0.2 and so on. A push of several commits makes one release, numbered for the last of them.
 
 | Folder | Contents |
 | --- | --- |
